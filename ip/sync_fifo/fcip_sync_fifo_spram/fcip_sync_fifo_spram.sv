@@ -13,7 +13,12 @@ module fcip_sync_fifo_spram #(
     parameter  integer unsigned MCP_CYCLE = 1,
     parameter  integer unsigned ECC_EN = 0,
     localparam int unsigned ADDR_WIDTH = $clog2(FIFO_DEPTH_PER_GROUP),
-    localparam int unsigned THRESHOLD_WIDTH = $clog2(FIFO_DEPTH_PER_GROUP*SRAM_GROUP_NUM)
+    localparam int unsigned THRESHOLD_WIDTH = $clog2(FIFO_DEPTH_PER_GROUP*SRAM_GROUP_NUM),
+    //memory data width seen at the SRAM port: DATA_WIDTH, or data+ECC code bits when ECC_EN=1
+    //(same formula as fcip_mem_ctrl_wrap MEM_CODE_WIDTH/MEM_TOTAL_WIDTH)
+    localparam int unsigned MEM_CODE_WIDTH = ($clog2(DATA_WIDTH)+DATA_WIDTH+1 <= 2**$clog2(DATA_WIDTH)) ? $clog2(DATA_WIDTH) : $clog2(DATA_WIDTH) + 1,
+    localparam int unsigned MEM_TOTAL_WIDTH = DATA_WIDTH + MEM_CODE_WIDTH + 1,
+    localparam int unsigned SPRAM_DATA_WIDTH = ECC_EN ? MEM_TOTAL_WIDTH : DATA_WIDTH
 )(
     input  logic                        clk,
     input  logic                        rst_n,
@@ -43,11 +48,11 @@ module fcip_sync_fifo_spram #(
 
     //mem port
     output logic [ADDR_WIDTH -1 : 0]   spram_addr[SRAM_GROUP_NUM-1:0],
-    output logic [DATA_WIDTH -1 : 0]   spram_din[SRAM_GROUP_NUM-1:0],
-    input  logic [DATA_WIDTH -1 : 0]   spram_dout[SRAM_GROUP_NUM-1:0],
+    output logic [SPRAM_DATA_WIDTH -1 : 0]   spram_din[SRAM_GROUP_NUM-1:0],
+    input  logic [SPRAM_DATA_WIDTH -1 : 0]   spram_dout[SRAM_GROUP_NUM-1:0],
     output logic [SRAM_GROUP_NUM-1:0]  spram_en,
     output logic [SRAM_GROUP_NUM-1:0]  spram_wren,
-    output logic [DATA_WIDTH -1 : 0]   spram_bit_en[SRAM_GROUP_NUM-1:0],
+    output logic [SPRAM_DATA_WIDTH -1 : 0]   spram_bit_en[SRAM_GROUP_NUM-1:0],
 
     //ECC error, one bit per SRAM group (all 0 when ECC_EN=0)
     output logic [SRAM_GROUP_NUM-1:0]  ecc_sb_err,
