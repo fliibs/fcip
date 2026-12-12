@@ -287,15 +287,14 @@ rob_almost_empty = (ptr_cnt <= ALMOST_EMPTY_THRESHOLD)
 
 **工作原理：**
 ```verilog
-1. sram_read_sel指示读取的SRAM组（one-hot）
-2. 延迟SRAM_DELAY_TOTAL周期，与数据对齐
-3. 使用one-hot选择器从N个SRAM输出中选择
+1. 每拍至多发起一次读请求，各组使用相同的存储器延迟
+2. mem_rsp_en指示当拍返回有效的SRAM组，空闲时全零
+3. 使用同一组有效信号同时选择返回数据和ROB编号
 4. 输出到ROB进行重排序
 ```
 
 **关键信号：**
-- `sram_read_sel[N-1:0]`：读请求时的组选择
-- `sram_read_sel_delay[N-1:0]`：延迟后的组选择
+- `mem_rsp_en[N-1:0]` 表示各组返回有效信号
 - `mem_rsp_data[N-1:0][DATA_WIDTH-1:0]`：N组SRAM数据
 - `sram_req_pld`：选中的数据
 
@@ -382,8 +381,11 @@ rob_almost_empty = (ptr_cnt <= ALMOST_EMPTY_THRESHOLD)
 
 **SRAM总延迟：**
 ```
-SRAM_DELAY_TOTAL = SRAM_ACCESS_LATENCY + SRAM_REQ_PIPE_STAGE + SRAM_RSP_PIPE_STAGE
+SRAM_DELAY_TOTAL = SRAM_ACCESS_LATENCY + SRAM_REQ_PIPE_STAGE + SRAM_RSP_PIPE_STAGE + (ECC_EN ? 2 : 0)
 ```
+
+REQ 和 RSP 的级数要与实际外接 SRAM 请求和返回路径匹配。ECC 开启时编码和解码各加一拍。
+从仓库根目录执行 `bash tb/sync_fifo/run_spram_returns.sh`，验证单笔溢出、连续读写和背压。
 
 **写入到读出延迟：**
 

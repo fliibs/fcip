@@ -61,10 +61,15 @@ module fcip_sync_fifo_spram #(
 );
 
 localparam int unsigned ROB_PTR_WIDTH               = $clog2(ROB_DEPTH);
-localparam int unsigned SRAM_DELAY_TOTAL            = SRAM_ACCESS_LATENCY + SRAM_REQ_PIPE_STAGE + SRAM_RSP_PIPE_STAGE;
-localparam int unsigned ROB_ALMOST_FULL_THRESHOLD   = ROB_DEPTH - SRAM_DELAY_TOTAL;
+// Include both ECC pipeline stages when reserving room for pending reads.
+localparam int unsigned SRAM_DELAY_TOTAL = SRAM_ACCESS_LATENCY + SRAM_REQ_PIPE_STAGE +
+                                           SRAM_RSP_PIPE_STAGE + ((ECC_EN != 0) ? 2 : 0);
+localparam int unsigned ROB_ALMOST_FULL_THRESHOLD =
+    (ROB_DEPTH > SRAM_DELAY_TOTAL) ? (ROB_DEPTH - SRAM_DELAY_TOTAL) : 1;
 localparam int unsigned MEM_SIDEBAND_WIDTH          = ROB_PTR_WIDTH;
 
+logic [DATA_WIDTH-1:0]          mem_data_sel;
+logic [MEM_SIDEBAND_WIDTH-1:0]  mem_rsp_sideband_sel;
 logic                           rob_write_vld;
 logic [DATA_WIDTH-1:0]          rob_write_pld;
 logic                           rob_write_rdy;
@@ -92,7 +97,7 @@ logic [DATA_WIDTH-1:0]          ram_write_pld;
 logic                           ram_write_rdy;
 
 logic                           sram_read_en;
-logic [SRAM_GROUP_NUM-1:0]      sram_read_sel;
+logic [SRAM_GROUP_NUM-1:0]      unused_sram_read_sel;
 logic [SRAM_GROUP_NUM-1:0]      mem_req_vld;
 logic [SRAM_GROUP_NUM-1:0]      mem_req_rdy;
 logic [SRAM_GROUP_NUM-1:0]      mem_req_opcode;
@@ -147,7 +152,7 @@ fcip_sfifo_spram_ctrl #(
     .write_rdy              (ram_write_rdy   ),
 
     .sram_read_en           (sram_read_en     ),
-    .sram_read_sel          (sram_read_sel    ),
+    .sram_read_sel          (unused_sram_read_sel),
     .sram_pre_alloc_id      (sram_pre_alloc_id),
 
     .spram_ctrl_empty       (spram_ctrl_empty),
@@ -260,51 +265,13 @@ fcip_sfifo_spram_rob #(
     .rob_prealloc_id    (rob_prealloc_id)
     );
 
-/*========================================*/
-/*             Delay control              */
-/*========================================*/
-
-logic                       sram_read_en_delay;
-logic [SRAM_GROUP_NUM-1:0]  sram_read_sel_delay;
-
-
-    fcip_data_pipe #(
-        .DATA_WIDTH  (1),
-        .PIPE_STAGE  (SRAM_DELAY_TOTAL), // must upper than 1
-        .VT_TYPE     (0) // 0: LVT, 1: SVT, 2: ULVT, 7: LVTLL, 8: ULVTLL
-    ) u_sram_en_pipe(
-        .clk         (clk  ),
-        .rst_n       (rst_n),
-        .d           (sram_read_en),
-        .q           (sram_read_en_delay)
-    );
-
-    fcip_data_pipe #(
-        .DATA_WIDTH  (SRAM_GROUP_NUM),
-        .PIPE_STAGE  (SRAM_DELAY_TOTAL), // must upper than 1
-        .VT_TYPE     (0) // 0: LVT, 1: SVT, 2: ULVT, 7: LVTLL, 8: ULVTLL
-    ) u_sram_sel_pipe(
-        .clk         (clk  ),
-        .rst_n       (rst_n),
-        .d           (sram_read_sel),
-        .q           (sram_read_sel_delay)
-    );
-
-/*========================================*/
-/*                SRAM MUX                */
-/*========================================*/
-
-logic [SRAM_GROUP_NUM-1:0]      sram_read_sel_delay_en;
-logic [DATA_WIDTH-1:0]          mem_data_sel;
-logic [MEM_SIDEBAND_WIDTH-1:0]  mem_rsp_sideband_sel;
-
-assign sram_read_sel_delay_en = {SRAM_GROUP_NUM{sram_read_en_delay}} & sram_read_sel_delay;
-
+// The bank response valid travels with the decoded data and ROB ID.
+// Only one read is issued per cycle and all banks have identical latency.
 fcip_real_mux_onehot #(
     .WIDTH     (SRAM_GROUP_NUM),
     .PLD_WIDTH (DATA_WIDTH)
 )u_sram_data_mux(
-    .select_onehot  (sram_read_sel_delay_en),
+    .select_onehot  (mem_rsp_en),
     .v_pld          (mem_rsp_data),
     .select_pld     (mem_data_sel)
 );
@@ -313,7 +280,7 @@ fcip_real_mux_onehot #(
     .WIDTH     (SRAM_GROUP_NUM),
     .PLD_WIDTH (MEM_SIDEBAND_WIDTH)
 )u_sram_sideband_mux(
-    .select_onehot  (sram_read_sel_delay_en),
+    .select_onehot  (mem_rsp_en),
     .v_pld          (mem_rsp_sideband),
     .select_pld     (mem_rsp_sideband_sel)
 );
