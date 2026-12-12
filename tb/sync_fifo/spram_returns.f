@@ -1,0 +1,16 @@
+ip/sync_fifo/fcip_sync_fifo_spram/fcip_sfifo_spram_reg.sv
+ip/regslice/fcip_reg_slice.sv
+ip/arbiter/fcip_grant_gen_rr.sv
+ip/ecc_codec/fcip_ecc_dec.sv
+ip/ecc_codec/fcip_ecc_dec_dcls.sv
+ip/stdcell_wrap/fcip_marker.sv
+ip/ecc_codec/fcip_ecc_enc.sv
+ip/basic/fcip_real_mux_onehot.sv
+ip/stdcell_wrap/fcip_data_pipe.sv
+ip/sync_fifo/fcip_sync_fifo_spram/fcip_sfifo_spram_ctrl.sv
+ip/sync_fifo/fcip_sync_fifo_spram/fcip_sfifo_spram_rob.sv
+ip/stdcell_wrap/fcip_sync_arst.sv
+ip/sync_fifo/fcip_sync_fifo_spram/fcip_sfifo_spram_ptr_ctrl.sv
+ip/sync_fifo/fcip_sync_fifo_spram/fcip_sync_fifo_spram.sv
+ip/memory/fcip_mem_ctrl_wrap/fcip_mem_ctrl_wrap.sv
+ip/basic/fcip_bin2onehot.sv
